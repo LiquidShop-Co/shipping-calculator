@@ -1,0 +1,213 @@
+/* ============================================
+   SHIPPING CALCULATOR — LiquidShop
+   Styles for shipping rate estimator widget.
+   ============================================ */
+
+.shcalc {
+  border: 1px solid #eee;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 16px 0;
+  background: #fafafa;
+}
+
+.shcalc__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.shcalc__icon {
+  color: #555;
+  flex-shrink: 0;
+}
+
+.shcalc__title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111;
+}
+
+/* Form */
+.shcalc__form {
+  margin-bottom: 0;
+}
+
+.shcalc__field-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.shcalc__field {
+  flex: 1;
+  min-width: 0;
+}
+
+.shcalc__label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 4px;
+}
+
+.shcalc__select,
+.shcalc__input {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 13px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+  color: #333;
+  transition: border-color 0.2s;
+}
+
+.shcalc__select:focus,
+.shcalc__input:focus {
+  outline: none;
+  border-color: #111;
+}
+
+.shcalc__btn {
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: #111;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.shcalc__btn:hover {
+  background: #333;
+}
+
+/* Results */
+.shcalc__results {
+  margin-top: 12px;
+}
+
+.shcalc__loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #888;
+  padding: 8px 0;
+}
+
+.shcalc__spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #ddd;
+  border-top-color: #111;
+  border-radius: 50%;
+  animation: shcalc-spin 0.6s linear infinite;
+}
+
+@keyframes shcalc-spin {
+  to { transform: rotate(360deg); }
+}
+
+.shcalc__rates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shcalc__rate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.shcalc__rate-name {
+  font-weight: 600;
+  color: #333;
+}
+
+.shcalc__rate-price {
+  font-weight: 700;
+  color: #111;
+}
+
+.shcalc__rate-price--free {
+  color: #16a34a;
+}
+
+.shcalc__error {
+  padding: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #dc2626;
+}
+
+/* Free Shipping Bar */
+.shcalc__free-bar {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #eee;
+}
+
+.shcalc__free-text {
+  font-size: 12px;
+  color: #666;
+  margin: 0 0 6px;
+}
+
+.shcalc__free-text--success {
+  color: #16a34a;
+}
+
+.shcalc__progress-track {
+  height: 6px;
+  background: #e5e7eb;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.shcalc__progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #16a34a, #22c55e);
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+
+/* Delivery Estimate */
+.shcalc__delivery {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #16a34a;
+  font-weight: 600;
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .shcalc__field-row {
+    flex-direction: column;
+  }
+
+  .shcalc__btn {
+    width: 100%;
+    padding: 10px;
+  }
+}

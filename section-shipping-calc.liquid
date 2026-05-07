@@ -1,0 +1,248 @@
+{% comment %}
+  ============================================
+  SHIPPING CALCULATOR — LiquidShop
+  Real-time shipping rate estimator on the
+  product page using Shopify's Cart API.
+  ============================================
+  INSTALLATION:
+  1. Add this file to sections/ in your theme.
+  2. In your theme editor, add "Shipping Calculator"
+     to your Product Information group.
+  3. Ensure carrier-calculated rates are enabled
+     in Shopify Admin > Settings > Shipping.
+  ============================================
+{% endcomment %}
+
+{%- liquid
+  assign show_free_shipping_bar = section.settings.show_free_shipping_bar
+  assign free_shipping_threshold = section.settings.free_shipping_threshold
+  assign show_delivery_estimate = section.settings.show_delivery_estimate
+  assign default_country = section.settings.default_country | default: shop.address.country_code
+-%}
+
+<style>
+  .shcalc { border: 1px solid #eee; border-radius: 10px; padding: 16px; margin: 16px 0; background: #fafafa; }
+  .shcalc__header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .shcalc__icon { color: #555; flex-shrink: 0; }
+  .shcalc__title { font-size: 14px; font-weight: 700; color: #111; }
+  .shcalc__field-row { display: flex; gap: 8px; align-items: flex-end; }
+  .shcalc__field { flex: 1; min-width: 0; }
+  .shcalc__label { display: block; font-size: 11px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 4px; }
+  .shcalc__select, .shcalc__input { width: 100%; padding: 8px 10px; font-size: 13px; border: 1px solid #ddd; border-radius: 6px; background: #fff; color: #333; transition: border-color 0.2s; }
+  .shcalc__select:focus, .shcalc__input:focus { outline: none; border-color: #111; }
+  .shcalc__btn { padding: 8px 16px; font-size: 13px; font-weight: 700; color: #fff; background: #111; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; transition: background 0.2s; flex-shrink: 0; }
+  .shcalc__btn:hover { background: #333; }
+  .shcalc__results { margin-top: 12px; }
+  .shcalc__loading { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #888; padding: 8px 0; }
+  .shcalc__spinner { width: 16px; height: 16px; border: 2px solid #ddd; border-top-color: #111; border-radius: 50%; animation: shcalc-spin 0.6s linear infinite; }
+  @keyframes shcalc-spin { to { transform: rotate(360deg); } }
+  .shcalc__rates { display: flex; flex-direction: column; gap: 6px; }
+  .shcalc__rate { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #fff; border: 1px solid #eee; border-radius: 8px; font-size: 13px; }
+  .shcalc__rate-name { font-weight: 600; color: #333; }
+  .shcalc__rate-price { font-weight: 700; color: #111; }
+  .shcalc__rate-price--free { color: #16a34a; }
+  .shcalc__error { padding: 10px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; font-size: 13px; color: #dc2626; }
+  .shcalc__free-bar { margin-top: 12px; padding-top: 12px; border-top: 1px solid #eee; }
+  .shcalc__free-text { font-size: 12px; color: #666; margin: 0 0 6px; }
+  .shcalc__free-text--success { color: #16a34a; }
+  .shcalc__progress-track { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+  .shcalc__progress-fill { height: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); border-radius: 3px; transition: width 0.4s ease; }
+  .shcalc__delivery { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: #16a34a; font-weight: 600; }
+  @media (max-width: 640px) { .shcalc__field-row { flex-direction: column; } .shcalc__btn { width: 100%; padding: 10px; } }
+</style>
+
+<div
+  class="shcalc"
+  id="shcalc-{{ section.id }}"
+  data-section-id="{{ section.id }}"
+  data-currency="{{ cart.currency.iso_code }}"
+  data-free-threshold="{{ free_shipping_threshold }}"
+>
+  <div class="shcalc__header">
+    <svg class="shcalc__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+      <path d="M15 18H9"/>
+      <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
+      <circle cx="17" cy="18" r="2"/>
+      <circle cx="7" cy="18" r="2"/>
+    </svg>
+    <span class="shcalc__title">{{ section.settings.title | default: 'Estimate Shipping' }}</span>
+  </div>
+
+  <div class="shcalc__form">
+    <div class="shcalc__field-row">
+      <div class="shcalc__field">
+        <label class="shcalc__label" for="shcalc-country-{{ section.id }}">Country</label>
+        <select id="shcalc-country-{{ section.id }}" class="shcalc__select" data-shcalc-country>
+          {%- for country in localization.available_countries -%}
+            <option value="{{ country.iso_code }}" {% if country.iso_code == default_country %}selected{% endif %}>
+              {{ country.name }}
+            </option>
+          {%- endfor -%}
+        </select>
+      </div>
+
+      <div class="shcalc__field">
+        <label class="shcalc__label" for="shcalc-zip-{{ section.id }}">Zip / Postal Code</label>
+        <input
+          type="text"
+          id="shcalc-zip-{{ section.id }}"
+          class="shcalc__input"
+          data-shcalc-zip
+          placeholder="Enter zip code"
+          autocomplete="postal-code"
+        >
+      </div>
+
+      <button type="button" class="shcalc__btn" data-shcalc-submit>
+        Calculate
+      </button>
+    </div>
+  </div>
+
+  {%- comment -%} Results Area {%- endcomment -%}
+  <div class="shcalc__results" data-shcalc-results style="display: none;">
+    <div class="shcalc__loading" data-shcalc-loading style="display: none;">
+      <div class="shcalc__spinner"></div>
+      <span>Calculating rates…</span>
+    </div>
+
+    <div class="shcalc__rates" data-shcalc-rates></div>
+
+    <div class="shcalc__error" data-shcalc-error style="display: none;">
+      <span>Unable to get rates for this location. Please check your zip code.</span>
+    </div>
+  </div>
+
+  {%- comment -%} Free Shipping Progress Bar {%- endcomment -%}
+  {%- if show_free_shipping_bar and free_shipping_threshold > 0 -%}
+    {%- assign cart_total = cart.total_price | divided_by: 100.0 -%}
+    {%- assign remaining = free_shipping_threshold | minus: cart_total -%}
+    {%- assign progress = cart_total | divided_by: free_shipping_threshold | times: 100 -%}
+    {%- if progress > 100 -%}{%- assign progress = 100 -%}{%- endif -%}
+
+    <div class="shcalc__free-bar">
+      {%- if remaining > 0 -%}
+        <p class="shcalc__free-text">
+          Add <strong>{{ remaining | money }}</strong> more for <strong>FREE shipping!</strong>
+        </p>
+      {%- else -%}
+        <p class="shcalc__free-text shcalc__free-text--success">
+          🎉 You qualify for <strong>FREE shipping!</strong>
+        </p>
+      {%- endif -%}
+      <div class="shcalc__progress-track">
+        <div class="shcalc__progress-fill" style="width: {{ progress }}%"></div>
+      </div>
+    </div>
+  {%- endif -%}
+
+  {%- if show_delivery_estimate -%}
+    <div class="shcalc__delivery" data-shcalc-delivery style="display: none;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+      </svg>
+      <span data-shcalc-delivery-text></span>
+    </div>
+  {%- endif -%}
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const init = () => {
+    document.querySelectorAll('[id^="shcalc-"]').forEach((w) => {
+      const submitBtn = w.querySelector('[data-shcalc-submit]');
+      const zipInput = w.querySelector('[data-shcalc-zip]');
+      const countrySelect = w.querySelector('[data-shcalc-country]');
+      const resultsWrap = w.querySelector('[data-shcalc-results]');
+      const loadingEl = w.querySelector('[data-shcalc-loading]');
+      const ratesEl = w.querySelector('[data-shcalc-rates]');
+      const errorEl = w.querySelector('[data-shcalc-error]');
+      const deliveryEl = w.querySelector('[data-shcalc-delivery]');
+      const deliveryText = w.querySelector('[data-shcalc-delivery-text]');
+
+      const fetchRates = async () => {
+        const zip = zipInput.value.trim();
+        const country = countrySelect.value;
+        if (!zip) { zipInput.focus(); return; }
+        resultsWrap.style.display = ''; loadingEl.style.display = ''; ratesEl.innerHTML = ''; errorEl.style.display = 'none';
+        if (deliveryEl) deliveryEl.style.display = 'none';
+        try {
+          const res = await fetch(`/cart/shipping_rates.json?shipping_address[zip]=${encodeURIComponent(zip)}&shipping_address[country]=${encodeURIComponent(country)}`);
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          const rates = data.shipping_rates || [];
+          loadingEl.style.display = 'none';
+          if (rates.length === 0) { errorEl.style.display = ''; return; }
+          ratesEl.innerHTML = rates.map((r) => {
+            const p = parseFloat(r.price);
+            return `<div class="shcalc__rate"><span class="shcalc__rate-name">${r.name}</span><span class="shcalc__rate-price ${p === 0 ? 'shcalc__rate-price--free' : ''}">${p === 0 ? 'FREE' : '$' + p.toFixed(2)}</span></div>`;
+          }).join('');
+          if (deliveryEl && deliveryText) {
+            const dMin = 3, dMax = 7;
+            const fmt = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const from = new Date(); from.setDate(from.getDate() + dMin);
+            const to = new Date(); to.setDate(to.getDate() + dMax);
+            deliveryText.textContent = `Estimated delivery: ${fmt(from)} – ${fmt(to)}`;
+            deliveryEl.style.display = '';
+          }
+        } catch { loadingEl.style.display = 'none'; errorEl.style.display = ''; }
+      };
+      submitBtn?.addEventListener('click', fetchRates);
+      zipInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fetchRates(); } });
+    });
+  };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Shipping Calculator",
+  "tag": "section",
+  "class": "shcalc-section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Title",
+      "default": "Estimate Shipping"
+    },
+    {
+      "type": "text",
+      "id": "default_country",
+      "label": "Default country code",
+      "default": "US",
+      "info": "ISO country code, e.g. US, CA, GB"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_free_shipping_bar",
+      "label": "Show free shipping progress bar",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "free_shipping_threshold",
+      "label": "Free shipping threshold ($)",
+      "min": 0,
+      "max": 500,
+      "step": 5,
+      "default": 75,
+      "info": "Set to 0 to disable"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_delivery_estimate",
+      "label": "Show estimated delivery date",
+      "default": true
+    }
+  ],
+  "presets": [
+    {
+      "name": "Shipping Calculator"
+    }
+  ]
+}
+{% endschema %}
